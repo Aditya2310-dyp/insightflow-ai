@@ -1,58 +1,43 @@
 
-import pytest
-
-from fastapi.testclient import TestClient
-
-from app.main import app
-from app.api.routes import datasets as dataset_routes
+from bson import ObjectId
 
 
-# Create a test client
-client = TestClient(app)
+# -----------------------------
+# BASIC API TESTS
+# -----------------------------
 
-
-# Reset temporary dataset storage before every test
-@pytest.fixture(autouse=True)
-def reset_datasets(monkeypatch):
-    test_data = [
-        {
-            "id": 1,
-            "name": "sales_data.csv",
-            "description": "Annual sales dataset"
-        },
-        {
-            "id": 2,
-            "name": "customers.xlsx",
-            "description": "Customer information"
-        }
-    ]
-
-    monkeypatch.setattr(
-        dataset_routes,
-        "datasets",
-        test_data
-    )
-
-
-# Test 1: Root endpoint
-def test_home():
-    response = client.get("/")
+def test_home(api_client):
+    response = api_client.get("/")
 
     assert response.status_code == 200
     assert response.json()["status"] == "Backend is running"
 
 
-# Test 2: Health endpoint
-def test_health():
-    response = client.get("/health")
+def test_health(api_client):
+    response = api_client.get("/health")
 
     assert response.status_code == 200
     assert response.json()["status"] == "healthy"
 
 
-# Test 3: Retrieve all datasets
-def test_get_datasets():
-    response = client.get("/datasets")
+# -----------------------------
+# GET DATASETS TESTS
+# -----------------------------
+
+def test_get_datasets(api_client, test_database):
+
+    test_database.insert_many([
+        {
+            "name": "sales_data.csv",
+            "description": "Annual sales dataset"
+        },
+        {
+            "name": "customers.xlsx",
+            "description": "Customer information"
+        }
+    ])
+
+    response = api_client.get("/datasets")
 
     assert response.status_code == 200
 
@@ -62,46 +47,141 @@ def test_get_datasets():
     assert len(data["datasets"]) == 2
 
 
-# Test 4: Retrieve one dataset
-def test_get_single_dataset():
-    response = client.get("/datasets/1")
+def test_get_single_dataset(api_client, test_database):
+
+    result = test_database.insert_one({
+        "name": "sales_data.csv",
+        "description": "Annual sales dataset"
+    })
+
+    dataset_id = str(result.inserted_id)
+
+    response = api_client.get(f"/datasets/{dataset_id}")
 
     assert response.status_code == 200
+    assert response.json()["id"] == dataset_id
     assert response.json()["name"] == "sales_data.csv"
 
 
-# Test 5: Dataset not found
-def test_dataset_not_found():
-    response = client.get("/datasets/99")
+def test_dataset_not_found(api_client, test_database):
+
+    nonexistent_id = str(ObjectId())
+
+    response = api_client.get(f"/datasets/{nonexistent_id}")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Dataset not found"
 
 
-# Test 6: Create a dataset
-def test_create_dataset():
+# -----------------------------
+# POST DATASET TESTS
+# -----------------------------
+
+def test_create_dataset(api_client, test_database):
+
     payload = {
         "name": "marketing_data.csv",
         "description": "Marketing campaign performance"
     }
 
-    response = client.post("/datasets", json=payload)
+    response = api_client.post("/datasets", json=payload)
 
     assert response.status_code == 201
 
     data = response.json()
 
     assert data["name"] == "marketing_data.csv"
-    assert data["id"] == 3
+    assert data["description"] == "Marketing campaign performance"
+    assert ObjectId.is_valid(data["id"])
 
 
-# Test 7: Invalid dataset name
-def test_invalid_dataset():
+def test_invalid_dataset(api_client, test_database):
+
     payload = {
         "name": "",
         "description": "Invalid dataset"
     }
 
-    response = client.post("/datasets", json=payload)
+    response = api_client.post("/datasets", json=payload)
 
     assert response.status_code == 422
+
+
+# -----------------------------
+# PUT DATASET TEST
+# -----------------------------
+
+def test_update_dataset(api_client, test_database):
+
+    result = test_database.insert_one({
+        "name": "old_name.csv",
+        "description": "Old description"
+    })
+
+    dataset_id = str(result.inserted_id)
+
+    payload = {
+        "name": "new_name.csv",
+        "description": "Updated description"
+    }
+
+    response = api_client.put(
+        f"/datasets/{dataset_id}",
+        json=payload
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "new_name.csv"
+    assert response.json()["description"] == "Updated description"
+
+
+# -----------------------------
+# PATCH DATASET TEST
+# -----------------------------
+
+def test_patch_dataset(api_client, test_database):
+
+    result = test_database.insert_one({
+        "name": "sales_data.csv",
+        "description": "Old description"
+    })
+
+    dataset_id = str(result.inserted_id)
+
+    payload = {
+        "description": "Updated using PATCH"
+    }
+
+    response = api_client.patch(
+        f"/datasets/{dataset_id}",
+        json=payload
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "sales_data.csv"
+    assert response.json()["description"] == "Updated using PATCH"
+
+
+# -----------------------------
+# DELETE DATASET TEST
+# -----------------------------
+
+def test_delete_dataset(api_client, test_database):
+
+    result = test_database.insert_one({
+        "name": "temporary.csv",
+        "description": "Temporary test dataset"
+    })
+
+    dataset_id = str(result.inserted_id)
+
+    response = api_client.delete(f"/datasets/{dataset_id}")
+
+    assert response.status_code == 200
+    assert response.json()["message"] == "Dataset deleted successfully"
+
+    deleted_document = test_database.find_one({
+        "_id": result.inserted_id
+    })
+
+    assert deleted_document is None

@@ -10,7 +10,7 @@ class DatasetCreate(BaseModel):
 
 # Data returned to the client
 class DatasetResponse(BaseModel):
-    id: int
+    id: str
     name: str
     description: str | None = None
 
@@ -19,3 +19,11 @@ class DatasetResponse(BaseModel):
 class DatasetListResponse(BaseModel):
     total: int
     datasets: list[DatasetResponse]
+
+class DatasetPatch(BaseModel):
+    name : str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
+    description: str | None = None

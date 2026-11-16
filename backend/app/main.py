@@ -1,17 +1,35 @@
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.routes.datasets import router as dataset_router
+from app.database.connection import client
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    # Startup: verify MongoDB connection
+    await client.admin.command("ping")
+
+    print("Successfully connected to MongoDB Atlas!")
+
+    yield
+
+    # Shutdown: close MongoDB connection
+    await client.close()
+
+    print("MongoDB connection closed.")
 
 
 app = FastAPI(
     title="InsightFlow AI",
     description="AI-powered Data Analytics Platform",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
-
-# Register dataset routes
 app.include_router(dataset_router)
 
 
