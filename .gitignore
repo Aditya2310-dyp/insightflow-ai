@@ -1,0 +1,31 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Uploaded and generated data
+storage/uploads/*
+storage/processed/*
+storage/exports/*
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
