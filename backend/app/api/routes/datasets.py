@@ -13,6 +13,13 @@ from fastapi import (
 )
 
 from app.schemas.analytics import (
+    NaturalLanguageAnalyticsRequest,
+    NaturalLanguageAnalyticsResponse
+)
+
+from app.services.analytics_planner import plan_analytics
+
+from app.schemas.analytics import (
     AnalyticsRequest,
     AnalyticsResponse
 )
@@ -595,6 +602,103 @@ async def analyze_dataset(
             detail=f"Analytics execution failed: {str(error)}"
         )
 
+# POST: Ask a natural-language analytics question
+@router.post(
+    "/{dataset_id}/ask",
+    response_model=NaturalLanguageAnalyticsResponse
+)
+async def ask_dataset_question(
+    dataset_id: str,
+    request: NaturalLanguageAnalyticsRequest,
+    collection=Depends(get_datasets_collection)
+):
+    # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
+
+    # 2. Retrieve dataset metadata
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Locate the dataset file
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    file_path = get_dataset_file_path(storage_filename)
+
+    try:
+        # 4. Read the dataset
+        dataframe = read_dataset(file_path)
+
+        # 5. Ask the AI planner to understand the question
+        planning_result = await plan_analytics(
+            question=request.question,
+            dataframe=dataframe
+        )
+
+        # 6. Return clarification if the question is ambiguous
+        if planning_result["status"] == "clarification":
+
+            return {
+                "dataset_id": dataset_id,
+                "dataset_name": dataset["name"],
+                "status": "clarification",
+                "clarification_question": (
+                    planning_result["clarification_question"]
+                )
+            }
+
+        # 7. Get the validated analytics request
+        analytics_request = planning_result["request"]
+
+        # 8. Execute the actual calculation using Python
+        analytics_result = execute_analytics(
+            dataframe,
+            analytics_request
+        )
+
+        # 9. Return the verified result
+        return {
+            "dataset_id": dataset_id,
+            "dataset_name": dataset["name"],
+            "status": "ready",
+            "operation": analytics_request.operation,
+            "result": analytics_result["result"],
+            "explanation": analytics_result["explanation"]
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="The AI analytics service failed. Please try again."
+        )
 
 # GET: Retrieve one dataset
 @router.get("/{dataset_id}", response_model=DatasetResponse)
