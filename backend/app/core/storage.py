@@ -26,3 +26,25 @@ EXPORT_DIR = STORAGE_DIR / "exports"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+
+def get_dataset_file_path(filename: str) -> Path:
+    """
+    Locate a dataset in either uploads or processed storage.
+    """
+
+    safe_filename = Path(filename).name
+
+    uploaded_path = UPLOAD_DIR / safe_filename
+    processed_path = PROCESSED_DIR / safe_filename
+
+    if uploaded_path.is_file():
+        return uploaded_path
+
+    if processed_path.is_file():
+        return processed_path
+
+    # Return the expected upload path so callers
+    # can handle the missing-file case.
+    return uploaded_path

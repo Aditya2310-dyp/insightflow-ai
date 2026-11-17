@@ -2,6 +2,7 @@
 from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Any 
+from .cleaning import CleaningReport
 
 # Data received when creating a dataset
 class DatasetCreate(BaseModel):
@@ -86,4 +87,12 @@ class DatasetProfileResponse(BaseModel):
     duplicate_rows: int
     quality_score: float
     column_profiles: list[ColumnProfile]
+
+class DatasetCleaningResponse(BaseModel):
+    id: str
+    original_dataset_id: str
+    name: str
+    file_type: str
+    status: str
+    report: CleaningReport
 
