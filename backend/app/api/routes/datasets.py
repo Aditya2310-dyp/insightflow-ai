@@ -12,6 +12,13 @@ from fastapi import (
     status
 )
 
+from app.schemas.analytics import (
+    AnalyticsRequest,
+    AnalyticsResponse
+)
+
+from app.services.analytics_engine import execute_analytics
+
 from app.schemas.dataset import (
     DatasetCreate,
     DatasetPatch,
@@ -19,6 +26,15 @@ from app.schemas.dataset import (
     DatasetListResponse,
     DatasetPreviewResponse,
     DatasetProfileResponse,   
+)
+
+from app.schemas.visualization import (
+    VisualizationRequest,
+    VisualizationResponse
+)
+
+from app.services.visualization_engine import (
+    generate_visualization
 )
 
 from app.core.storage import PROCESSED_DIR,get_dataset_file_path
@@ -423,6 +439,160 @@ async def get_dataset_eda(
         raise HTTPException(
             status_code=500,
             detail=f"EDA analysis failed: {str(error)}"
+        )
+
+
+# POST: Generate dataset visualization
+@router.post(
+    "/{dataset_id}/visualizations",
+    response_model=VisualizationResponse
+)
+async def create_dataset_visualization(
+    dataset_id: str,
+    request: VisualizationRequest,
+    collection=Depends(get_datasets_collection)
+):
+    # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
+
+    # 2. Retrieve dataset metadata
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Get stored file location
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    # 4. Locate original or processed file
+    file_path = get_dataset_file_path(storage_filename)
+
+    try:
+        # 5. Read dataset
+        dataframe = read_dataset(file_path)
+
+        # 6. Generate requested visualization
+        chart_result = generate_visualization(
+            dataframe,
+            request
+        )
+
+        # 7. Return chart-ready response
+        return {
+            "dataset_id": dataset_id,
+            "dataset_name": dataset["name"],
+            "chart_type": request.chart_type,
+            **chart_result
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Visualization generation failed: {str(error)}"
+        )
+
+
+# POST: Execute dataset analytics
+@router.post(
+    "/{dataset_id}/analytics",
+    response_model=AnalyticsResponse
+)
+async def analyze_dataset(
+    dataset_id: str,
+    request: AnalyticsRequest,
+    collection=Depends(get_datasets_collection)
+):
+    # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
+
+    # 2. Retrieve dataset metadata
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Get stored file location
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    # 4. Locate original or processed file
+    file_path = get_dataset_file_path(storage_filename)
+
+    try:
+        # 5. Read dataset
+        dataframe = read_dataset(file_path)
+
+        # 6. Execute analytics request
+        analytics_result = execute_analytics(
+            dataframe,
+            request
+        )
+
+        # 7. Return verified result
+        return {
+            "dataset_id": dataset_id,
+            "dataset_name": dataset["name"],
+            "operation": request.operation,
+            **analytics_result
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Analytics execution failed: {str(error)}"
         )
 
 
