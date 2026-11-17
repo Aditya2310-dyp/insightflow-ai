@@ -44,3 +44,46 @@ class DatasetPreviewResponse(BaseModel):
     total_rows: int
     preview_rows: int
     data: list[dict[str, Any]]
+
+
+from typing import Any
+
+
+class NumericStatistics(BaseModel):
+    mean: float | None = None
+    median: float | None = None
+    std: float | None = None
+    min: float | None = None
+    max: float | None = None
+    q1: float | None = None
+    q3: float | None = None
+
+
+class TopValue(BaseModel):
+    value: Any
+    count: int
+
+
+class ColumnProfile(BaseModel):
+    name: str
+    data_type: str
+    missing_count: int
+    missing_percentage: float
+    unique_count: int
+    numeric_statistics: NumericStatistics | None = None
+    top_values: list[TopValue] = []
+
+
+class DatasetProfileResponse(BaseModel):
+    id: str
+    name: str
+    total_rows: int
+    total_columns: int
+    total_cells: int
+    memory_usage_bytes: int
+    missing_cells: int
+    missing_percentage: float
+    duplicate_rows: int
+    quality_score: float
+    column_profiles: list[ColumnProfile]
+

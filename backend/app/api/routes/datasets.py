@@ -15,7 +15,8 @@ from app.schemas.dataset import (
     DatasetPatch,
     DatasetResponse,
     DatasetListResponse,
-    DatasetPreviewResponse
+    DatasetPreviewResponse,
+    DatasetProfileResponse
 )
 
 from app.database.connection import get_datasets_collection
@@ -24,6 +25,7 @@ import json
 from pathlib import Path
 from app.core.storage import UPLOAD_DIR
 from app.services.data_reader import read_dataset
+from app.services.data_profiler import profile_dataset
 
 
 router = APIRouter(
@@ -137,6 +139,74 @@ async def preview_dataset(
             status_code=422,
             detail=str(error)
         )
+
+
+# GET: Generate dataset profile
+@router.get(
+    "/{dataset_id}/profile",
+    response_model=DatasetProfileResponse
+)
+async def get_dataset_profile(
+    dataset_id: str,
+    collection=Depends(get_datasets_collection)
+):
+    # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
+
+    # 2. Find dataset metadata
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Get uploaded file location
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    # 4. Construct safe file path
+    filename = Path(storage_filename).name
+    file_path = UPLOAD_DIR / filename
+
+    try:
+        # 5. Read dataset
+        dataframe = read_dataset(file_path)
+
+        # 6. Generate data profile
+        profile = profile_dataset(dataframe)
+
+        # 7. Return structured profile
+        return {
+            "id": dataset_id,
+            "name": dataset["name"],
+            **profile
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Uploaded file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
  
 # GET: Retrieve one dataset
 @router.get("/{dataset_id}", response_model=DatasetResponse)
