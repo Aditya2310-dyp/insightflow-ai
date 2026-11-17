@@ -35,6 +35,8 @@ from app.core.storage import UPLOAD_DIR
 from app.services.data_reader import read_dataset
 from app.services.data_profiler import profile_dataset
 from app.services.data_cleaner import clean_dataset
+from app.services.eda_engine import run_eda
+from app.schemas.eda import DatasetEDAResponse
 
 
 router = APIRouter(
@@ -349,6 +351,78 @@ async def clean_uploaded_dataset(
         raise HTTPException(
             status_code=500,
             detail=f"Dataset cleaning failed: {str(error)}"
+        )
+
+
+# GET: Perform exploratory data analysis
+@router.get(
+    "/{dataset_id}/eda",
+    response_model=DatasetEDAResponse
+)
+async def get_dataset_eda(
+    dataset_id: str,
+    collection=Depends(get_datasets_collection)
+):
+    # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
+
+    # 2. Find dataset metadata
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Get stored file location
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    # 4. Locate original or processed file
+    file_path = get_dataset_file_path(storage_filename)
+
+    try:
+        # 5. Read dataset
+        dataframe = read_dataset(file_path)
+
+        # 6. Run exploratory data analysis
+        eda_results = run_eda(dataframe)
+
+        # 7. Return analytical report
+        return {
+            "id": dataset_id,
+            "name": dataset["name"],
+            **eda_results
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"EDA analysis failed: {str(error)}"
         )
 
 
