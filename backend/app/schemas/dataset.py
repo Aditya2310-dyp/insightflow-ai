@@ -1,6 +1,7 @@
 
 from pydantic import BaseModel, Field
-
+from datetime import datetime
+from typing import Any 
 
 # Data received when creating a dataset
 class DatasetCreate(BaseModel):
@@ -27,3 +28,19 @@ class DatasetPatch(BaseModel):
         max_length=100
     )
     description: str | None = None
+
+class DatasetUploadResponse(BaseModel):
+    id: str
+    name: str
+    file_type: str
+    file_size: int
+    status: str
+    uploaded_at: datetime
+
+class DatasetPreviewResponse(BaseModel):
+    id: str
+    name: str
+    columns: list[str]
+    total_rows: int
+    preview_rows: int
+    data: list[dict[str, Any]]

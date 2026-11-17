@@ -14,10 +14,16 @@ from app.schemas.dataset import (
     DatasetCreate,
     DatasetPatch,
     DatasetResponse,
-    DatasetListResponse
+    DatasetListResponse,
+    DatasetPreviewResponse
 )
 
 from app.database.connection import get_datasets_collection
+
+import json
+from pathlib import Path
+from app.core.storage import UPLOAD_DIR
+from app.services.data_reader import read_dataset
 
 
 router = APIRouter(
@@ -55,7 +61,83 @@ async def get_datasets(
         ]
     }
 
+@router.get(
+        "/{dataset_id}/preview",
+        response_model=DatasetPreviewResponse
+    )
+async def preview_dataset(
+    dataset_id: str,
+    limit: int = Query(default=10, ge=1, le=100),
+    collection=Depends(get_datasets_collection)
+):
+   # 1. Validate MongoDB ID
+    if not ObjectId.is_valid(dataset_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid dataset ID"
+        )
 
+    # 2. Find dataset metadata in MongoDB
+    dataset = await collection.find_one(
+        {"_id": ObjectId(dataset_id)}
+    )
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    # 3. Get stored filename
+    storage_filename = dataset.get("storage_path")
+
+    if not storage_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="This dataset has no uploaded file"
+        )
+
+    # 4. Construct the file path safely
+    filename = Path(storage_filename).name
+    file_path = UPLOAD_DIR / filename
+
+    try:
+        # 5. Read uploaded file using Pandas
+        dataframe = read_dataset(file_path)
+
+        # 6. Extract requested preview rows
+        preview_dataframe = dataframe.head(limit)
+
+        # 7. Convert Pandas data into JSON-compatible records
+        preview_data = json.loads(
+            preview_dataframe.to_json(
+                orient="records",
+                date_format="iso"
+            )
+        )
+
+        # 8. Return dataset preview
+        return {
+            "id": dataset_id,
+            "name": dataset["name"],
+            "columns": dataframe.columns.astype(str).tolist(),
+            "total_rows": len(dataframe),
+            "preview_rows": len(preview_data),
+            "data": preview_data
+        }
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Uploaded file not found in storage"
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+ 
 # GET: Retrieve one dataset
 @router.get("/{dataset_id}", response_model=DatasetResponse)
 async def get_dataset(
