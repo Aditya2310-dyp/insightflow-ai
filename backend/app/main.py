@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.api.routes.datasets import router as dataset_router
 from app.api.routes.uploads import router as upload_router
 from app.database.connection import client
-
+from app.api.routes.conversations import router as conversation_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -33,6 +33,7 @@ app = FastAPI(
 
 app.include_router(dataset_router)
 app.include_router(upload_router)
+app.include_router(conversation_router)
 
 
 @app.get("/")

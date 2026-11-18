@@ -97,11 +97,12 @@ When clarification is needed, use this format:
 
 async def generate_analytics_plan(
     question: str,
-    columns: list[dict]
+    columns: list[dict],
+    conversation_history: list[dict] | None = None
 ) -> dict:
     """
-    Convert a natural-language question into
-    a structured analytics plan using Groq.
+    Generate an analytics plan using the current question
+    and previous conversation messages.
     """
 
     user_prompt = f"""
@@ -109,27 +110,48 @@ Dataset columns:
 
 {json.dumps(columns, indent=2)}
 
-User question:
+Current user question:
 
 {question}
 
+Use the previous conversation to understand references
+such as "it", "that column", "same calculation",
+"show it department-wise", and similar follow-ups.
+
+Only use columns from the provided dataset.
 Return the appropriate JSON analytics plan.
 """
+
+    messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        }
+    ]
+
+    # Include recent conversation history
+    if conversation_history:
+
+        for message in conversation_history[-12:]:
+
+            if message["role"] in {"user", "assistant"}:
+
+                messages.append({
+                    "role": message["role"],
+                    "content": message["content"]
+                })
+
+    # Add the current question
+    messages.append({
+        "role": "user",
+        "content": user_prompt
+    })
 
     try:
 
         completion = await groq_client.chat.completions.create(
             model=settings.GROQ_MODEL,
-            messages=[
-                {
-                    "role": "system",
-                    "content": SYSTEM_PROMPT
-                },
-                {
-                    "role": "user",
-                    "content": user_prompt
-                }
-            ],
+            messages=messages,
             response_format={
                 "type": "json_object"
             },
@@ -149,6 +171,7 @@ Return the appropriate JSON analytics plan.
         return json.loads(response_text)
 
     except json.JSONDecodeError as error:
+
         raise ValueError(
             "Groq returned invalid JSON"
         ) from error

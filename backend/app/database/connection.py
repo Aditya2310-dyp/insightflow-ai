@@ -15,3 +15,12 @@ datasets_collection = database.get_collection("datasets")
 
 def get_datasets_collection():
     return datasets_collection
+
+
+
+conversations_collection = database.get_collection(
+    "conversations"
+)
+
+def get_conversations_collection():
+    return conversations_collection
