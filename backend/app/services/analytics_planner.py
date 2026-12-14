@@ -1,4 +1,10 @@
+
 import pandas as pd
+
+from pandas.api.types import (
+    is_numeric_dtype,
+    is_bool_dtype
+)
 
 from pydantic import ValidationError
 
@@ -8,6 +14,21 @@ from app.schemas.analytics import (
 )
 
 from app.services.llm_service import generate_analytics_plan
+
+
+def validate_numeric_column(
+    dataframe: pd.DataFrame,
+    column: str
+):
+    """Ensure that a column contains numerical data."""
+
+    if (
+        not is_numeric_dtype(dataframe[column])
+        or is_bool_dtype(dataframe[column])
+    ):
+        raise ValueError(
+            f"Column '{column}' must be numeric for this operation"
+        )
 
 
 async def plan_analytics(
@@ -71,22 +92,68 @@ async def plan_analytics(
 
     for column in requested_columns:
 
-        if column is not None and column not in available_columns:
+        if (
+            column is not None
+            and column not in available_columns
+        ):
 
             raise ValueError(
                 f"AI requested column '{column}', "
                 "but it does not exist in the dataset"
             )
 
-    # 6. Create validated analytics request
+    operation = plan.operation
+
+    # 6. Validate numerical requirements
+    if operation == "aggregate":
+
+        if plan.aggregation not in {
+            "count",
+            "nunique"
+        }:
+            validate_numeric_column(
+                dataframe,
+                plan.column
+            )
+
+    elif operation == "group_by":
+
+        if plan.aggregation not in {
+            "count",
+            "nunique"
+        }:
+            validate_numeric_column(
+                dataframe,
+                plan.column
+            )
+
+    elif operation == "correlation":
+
+        validate_numeric_column(
+            dataframe,
+            plan.column
+        )
+
+        validate_numeric_column(
+            dataframe,
+            plan.group_by
+        )
+
+    # 7. Apply default limits
+    limit = plan.limit
+
+    if operation in {"top_n", "group_by"}:
+        limit = limit if limit is not None else 5
+
+    # 8. Create validated analytics request
     try:
 
         analytics_request = AnalyticsRequest(
-            operation=plan.operation,
+            operation=operation,
             column=plan.column,
             group_by=plan.group_by,
             aggregation=plan.aggregation or "mean",
-            limit=plan.limit
+            limit=limit
         )
 
     except ValidationError as error:

@@ -15,6 +15,7 @@ from fastapi import (
 )
 
 from app.core.storage import UPLOAD_DIR
+from app.core.security import get_current_user
 from app.database.connection import get_datasets_collection
 from app.schemas.dataset import DatasetUploadResponse
 
@@ -25,7 +26,6 @@ router = APIRouter(
 )
 
 
-# Upload configuration
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
@@ -40,7 +40,8 @@ CHUNK_SIZE = 1024 * 1024  # 1 MB
 )
 async def upload_dataset(
     file: UploadFile = File(...),
-    collection=Depends(get_datasets_collection)
+    collection=Depends(get_datasets_collection),
+    current_user=Depends(get_current_user)
 ):
     # 1. Validate filename
     if not file.filename:
@@ -59,15 +60,14 @@ async def upload_dataset(
             detail="Only CSV and XLSX files are supported"
         )
 
-    # 3. Generate a unique storage filename
+    # 3. Generate unique storage filename
     storage_filename = f"{uuid4().hex}{extension}"
-
     file_path = UPLOAD_DIR / storage_filename
 
     total_size = 0
 
     try:
-        # 4. Save the file in chunks
+        # 4. Save file in chunks
         async with aiofiles.open(file_path, "wb") as destination:
 
             while True:
@@ -87,7 +87,9 @@ async def upload_dataset(
 
                 await destination.write(chunk)
 
-        # 6. Store file metadata in MongoDB
+        # 6. Store file metadata with its owner
+        uploaded_at = datetime.now(timezone.utc)
+
         dataset_document = {
             "name": original_filename,
             "description": None,
@@ -96,7 +98,10 @@ async def upload_dataset(
             "storage_filename": storage_filename,
             "storage_path": storage_filename,
             "status": "uploaded",
-            "uploaded_at": datetime.now(timezone.utc)
+            "uploaded_at": uploaded_at,
+
+            # Associate dataset with authenticated user
+            "user_id": str(current_user["_id"])
         }
 
         result = await collection.insert_one(dataset_document)
@@ -108,7 +113,7 @@ async def upload_dataset(
             "file_type": extension.lstrip("."),
             "file_size": total_size,
             "status": "uploaded",
-            "uploaded_at": dataset_document["uploaded_at"]
+            "uploaded_at": uploaded_at
         }
 
     except HTTPException:

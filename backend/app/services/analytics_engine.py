@@ -247,7 +247,8 @@ def execute_analytics(
         else:
             values = grouped.nunique()
 
-        values = values.head(request.limit)
+        limit = request.limit if request.limit is not None else 10 
+        values = values.head(limit)
 
         result = {
             "group_column": group_column,
@@ -274,10 +275,12 @@ def execute_analytics(
 
         validate_column(dataframe, column)
 
+        limit = request.limit if request.limit is not None else 10 
+
         frequencies = (
             dataframe[column]
             .value_counts(dropna=False)
-            .head(request.limit)
+            .head(limit)
         )
 
         result = {
@@ -292,7 +295,7 @@ def execute_analytics(
         }
 
         explanation = (
-            f"Found the top {request.limit} most frequent "
+            f"Found the top {limit} most frequent "
             f"values in '{column}'."
         )
 

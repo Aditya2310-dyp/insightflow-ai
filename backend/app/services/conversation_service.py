@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -8,17 +9,16 @@ async def create_conversation(
     conversations_collection,
     dataset_id: str,
     dataset_name: str,
-    question: str
+    question: str,
+    user_id: str
 ) -> dict:
-    """
-    Create a conversation and save its first user message.
-    """
 
     now = datetime.now(timezone.utc)
 
     conversation = {
         "dataset_id": dataset_id,
         "dataset_name": dataset_name,
+        "user_id": user_id,
         "messages": [
             {
                 "role": "user",
@@ -30,30 +30,27 @@ async def create_conversation(
         "updated_at": now
     }
 
-    result = await conversations_collection.insert_one(
-        conversation
-    )
+    result = await conversations_collection.insert_one(conversation)
 
-    conversation["conversation_id"] = str(
-        result.inserted_id
-    )
+    conversation["conversation_id"] = str(result.inserted_id)
 
     return conversation
 
 
 async def get_conversation(
     conversations_collection,
-    conversation_id: str
+    conversation_id: str,
+    user_id: str
 ) -> dict | None:
-    """
-    Retrieve a conversation using its MongoDB ID.
-    """
 
     if not ObjectId.is_valid(conversation_id):
         raise ValueError("Invalid conversation ID")
 
     conversation = await conversations_collection.find_one(
-        {"_id": ObjectId(conversation_id)}
+        {
+            "_id": ObjectId(conversation_id),
+            "user_id": user_id
+        }
     )
 
     if conversation is None:
@@ -70,11 +67,9 @@ async def save_conversation_message(
     conversations_collection,
     conversation_id: str,
     role: str,
-    content: str
-) -> dict:
-    """
-    Append a message to an existing conversation.
-    """
+    content: str,
+    user_id: str
+) -> dict | None:
 
     if not ObjectId.is_valid(conversation_id):
         raise ValueError("Invalid conversation ID")
@@ -91,7 +86,10 @@ async def save_conversation_message(
     }
 
     conversation = await conversations_collection.find_one_and_update(
-        {"_id": ObjectId(conversation_id)},
+        {
+            "_id": ObjectId(conversation_id),
+            "user_id": user_id
+        },
         {
             "$push": {"messages": message},
             "$set": {"updated_at": now}
