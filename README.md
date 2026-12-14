@@ -67,7 +67,18 @@ npm run dev
 Open http://localhost:5173. API docs are at http://127.0.0.1:8000/docs.
 
 ## Screenshots
-_Coming soon_
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### AI Analyst
+![AI Analyst](screenshots/ai-analyst.png)
+
+### Visualizations
+![Visualizations](screenshots/visualizations.png)
+
+### Reports
+![Reports](screenshots/report.png)
+
 
 ## Author
 **Aditya**, final-year AI and Data Science student, Pune
