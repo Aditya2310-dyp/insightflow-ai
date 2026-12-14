@@ -22,6 +22,9 @@ interface Summary {
   ai_written: boolean;
   key_findings: string[];
   recommendations: string[];
+  question?: string;
+  metrics?: { label: string; value: string }[];
+  insights?: { title: string; text: string; chart: SavedChart }[];
 }
 
 interface Overview {
@@ -206,20 +209,49 @@ function ReportPreview({ sections }: { sections: Record<string, unknown> }) {
 
   return (
     <div className="space-y-4">
-      {summary && (
+            {summary && (
         <>
           <Section title="Executive Summary">
+            {summary.question && (
+              <p className="mb-2 text-sm font-medium text-blue-300">
+                {summary.question}
+              </p>
+            )}
             <p className="whitespace-pre-wrap text-sm leading-6 text-slate-300">
               {summary.text}
             </p>
             {summary.ai_written && (
               <p className="mt-3 text-xs text-slate-500">
-                Written by AI from the findings below. Check it before sharing.
+                Written by AI from this report's findings. Check it before sharing.
               </p>
             )}
           </Section>
 
-          <Section title="Key Findings">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {summary.metrics?.map((metric) => (
+              <div key={metric.label} className="rounded-xl border border-slate-800 bg-[#080D18] p-4">
+                <p className="text-xs text-slate-500">{metric.label}</p>
+                <p className="mt-1 text-2xl font-semibold text-white">{metric.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {summary.insights?.map((insight) => (
+            <Section key={insight.title} title={insight.title}>
+              <p className="mb-3 text-sm text-slate-400">{insight.text}</p>
+              <Chart chart={insight.chart} />
+            </Section>
+          ))}
+
+          <Section title="Recommendations">
+            <Bullets items={summary.recommendations} />
+          </Section>
+
+          <h3 className="pt-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            Appendix: data details
+          </h3>
+
+          <Section title="Data Findings">
             <Bullets items={summary.key_findings} />
           </Section>
         </>

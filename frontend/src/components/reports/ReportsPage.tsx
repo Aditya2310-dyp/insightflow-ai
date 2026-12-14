@@ -45,6 +45,7 @@ function ReportsPage() {
 
   const [selectedDataset, setSelectedDataset] = useState("");
   const [title, setTitle] = useState("");
+  const [question, setQuestion] = useState("");
 
   const [options, setOptions] = useState(initialOptions);
 
@@ -107,6 +108,7 @@ function ReportsPage() {
     const request: ReportRequest = {
       dataset_id: selectedDataset,
       title: title.trim(),
+      question: question.trim(),
       ...options,
     };
 
@@ -325,7 +327,20 @@ function ReportsPage() {
                 />
               </div>
             </div>
+                        <div className="mt-5">
+              <label className="mb-2 block text-sm font-medium text-slate-300">
+                What do you want to find out? (optional)
+              </label>
 
+              <textarea
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                placeholder="e.g. Which region has the lowest sales?"
+                maxLength={300}
+                rows={2}
+                className="w-full rounded-xl border border-slate-700 bg-[#080D18] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-blue-500"
+              />
+            </div>
             <div className="mt-7">
               <h3 className="mb-4 text-sm font-semibold text-white">
                 Report Sections

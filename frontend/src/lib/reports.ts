@@ -9,6 +9,7 @@ export interface ReportRequest {
   include_visualizations: boolean;
   include_ai_analysis: boolean;
   include_ai_summary: boolean;
+  question:string;
 }
 
 export interface ReportSummary {
