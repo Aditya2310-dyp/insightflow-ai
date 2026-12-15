@@ -9,7 +9,7 @@ import {
 
 import { GoogleLogin } from "@react-oauth/google";
 import type { CredentialResponse } from "@react-oauth/google";
-import { Activity, ShieldCheck } from "lucide-react";
+import { Activity, BarChart3, FileText, MessageSquareText, ShieldCheck, Upload } from "lucide-react";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
@@ -82,6 +82,7 @@ function AuthGate({ children }: AuthGateProps) {
     function handleUnauthorized() {
       setUser(null);
       setIsAuthenticated(false);
+      setError("Your session has expired . Please sign in again")
     }
 
     window.addEventListener("auth:unauthorized", handleUnauthorized);
@@ -175,13 +176,33 @@ function AuthGate({ children }: AuthGateProps) {
 
             <div className="mb-7 text-center">
               <h2 className="text-xl font-semibold text-white">
-                Welcome back
+                Sign in or create your account
               </h2>
 
               <p className="mt-2 text-sm text-slate-400">
-                Sign in with your Google account to access your workspace.
+                Already have an account? Continue with Google to open your
+                workspace. New here? Your account is created automatically
+                the first time you sign in.
               </p>
             </div>
+
+            <ul className="mb-7 space-y-3 rounded-xl border border-slate-800 bg-[#080D18] p-4 text-sm text-slate-300">
+              {[
+                [Upload, "Upload and clean CSV or Excel data"],
+                [MessageSquareText, "Ask questions in plain English"],
+                [BarChart3, "Build charts from your data"],
+                [FileText, "Export reports as PDF or Excel"],
+              ].map(([Icon, text]) => {
+                const FeatureIcon = Icon as typeof Upload;
+
+                return (
+                  <li key={text as string} className="flex items-center gap-3">
+                    <FeatureIcon size={17} className="text-blue-400" />
+                    {text as string}
+                  </li>
+                );
+              })}
+            </ul>
 
             <div className="flex justify-center">
               {loading ? (
@@ -197,7 +218,7 @@ function AuthGate({ children }: AuthGateProps) {
                   theme="filled_black"
                   shape="rectangular"
                   size="large"
-                  text="signin_with"
+                  text="continue_with"
                   width="300"
                 />
               )}
@@ -213,6 +234,10 @@ function AuthGate({ children }: AuthGateProps) {
               <ShieldCheck size={15} />
               Secure Google authentication
             </div>
+              <p className="mt-3 text-center text-xs text-slate-600">
+              We only receive your name, email and profile picture. Your
+              datasets are private to your account.
+            </p>
           </div>
         </div>
       )}

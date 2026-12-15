@@ -15,8 +15,6 @@ import {
   ChartNoAxesCombined,
   FileText,
   Settings,
-  Search,
-  Bell,
   Plus,
   ArrowUpRight,
   Upload,
@@ -26,13 +24,15 @@ import {
   Menu,
   X,
   Sparkles,
+
 } from "lucide-react";
 
 import ProfileMenu from "./components/auth/ProfileMenu";
 import VisualizationsPage from "./components/visualizations/VisualizationsPage";
-import { useAuth } from "./components/auth/AuthGate";
 import { getSavedVisualizations } from "./lib/visualizations";
 import ReportsPage from "./components/reports/ReportsPage";
+import SearchBox from "./components/layout/SearchBox";
+import SettingsPage from "./components/settings/SettingsPage";
 
 const navigation = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -45,7 +45,6 @@ const navigation = [
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const {user} = useAuth();
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
   const [dashboardWarning, setDashboardWarning] = useState("");
@@ -253,28 +252,7 @@ useEffect(() => {
             <Settings size={19} />
             Settings
           </button>
-
-          <div className="mt-5 flex items-center gap-3 rounded-xl bg-slate-800/50 p-3">
-            {user?.picture ? (
-            <img
-              src={user.picture}
-              alt="Profile"
-              className="h-9 w-9 rounded-full object-cover"
-            />
-            ) : (
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-sm font-bold">
-            {user?.name?.charAt(0).toUpperCase() || "U"}
-          </div>
-          )}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-white">
-              {user?.name || "My Workspace"}
-              </p>
-              <p className="truncate text-xs text-slate-500">
-              {user?.email || "Google Account"}
-              </p>
-            </div>
-          </div>
+            
         </div>
       </aside>
 
@@ -305,24 +283,7 @@ useEffect(() => {
 
           <div className="flex items-center gap-3">
 
-            <div className="hidden items-center gap-2 rounded-lg border border-slate-800 bg-[#0D1422] px-3 py-2 sm:flex">
-              <Search size={17} className="text-slate-500" />
-
-              <input
-                placeholder="Search anything..."
-                className="w-36 bg-transparent text-sm text-white outline-none placeholder:text-slate-600 lg:w-52"
-              />
-
-              <span className="rounded border border-slate-700 px-1.5 py-0.5 text-xs text-slate-500">
-                /
-              </span>
-            </div>
-
-            <button className="relative rounded-lg border border-slate-800 p-2.5 text-slate-400 hover:bg-slate-800">
-              <Bell size={19} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-500" />
-            </button>
-
+            <SearchBox pages={navigation} onNavigate={setActivePage}/>
             <ProfileMenu
             onSettings={() => setActivePage("Settings")}
             />
@@ -338,6 +299,8 @@ useEffect(() => {
           <VisualizationsPage/>
         ): activePage === "Reports" ? (
           <ReportsPage/>
+        ): activePage === "Settings" ? (
+          <SettingsPage/>
         ):(
           <div className="mx-auto max-w-[1500px] p-5 md:p-8">
 
