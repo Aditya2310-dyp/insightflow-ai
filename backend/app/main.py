@@ -26,10 +26,30 @@ async def lifespan(app: FastAPI):
 
     print("Successfully connected to MongoDB Atlas!")
 
-    await get_users_collection().create_index(
+    users = get_users_collection()
+
+    # Email sign-up users have no google_sub, so the index must
+    # only apply to users who have one.
+    existing = await users.index_information()
+    old_index = existing.get("google_sub_1")
+
+    if old_index and "partialFilterExpression" not in old_index:
+        await users.drop_index("google_sub_1")
+
+    await users.create_index(
         "google_sub",
-        unique=True
+        unique=True,
+        partialFilterExpression={"google_sub": {"$type": "string"}}
     )
+
+    await users.create_index(
+        "email",
+        unique=True,
+        name="password_email_unique",
+        partialFilterExpression={"password_hash": {"$type": "string"}}
+    )
+
+    print("User indexes created")
 
     print("Google authentication index created")
 
